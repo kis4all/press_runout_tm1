@@ -1,0 +1,5 @@
+venv/
+data/
+error_log.txt
+__pycache__/
+*.bak*

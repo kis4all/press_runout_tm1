@@ -1,0 +1,6 @@
+{
+    "RUNOUT_FACTOR": 0.08,
+    "RUNOUT_LIMIT": 0.1,
+    "LOWER_LIMIT": 80.0,
+    "UPPER_LIMIT": 250.0
+}
