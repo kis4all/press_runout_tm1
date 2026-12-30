@@ -177,10 +177,10 @@ fig, (ax, ax_runout) = plt.subplots(1, 2, figsize=(12, 5))
 canvas = FigureCanvasTkAgg(fig, master=root)
 canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
-# 그래프 아래 한 줄 메시지 칸 (읽기 전용, 내용 복사 가능)
+# 화면 맨 아래 한 줄 메시지 칸 (읽기 전용, 내용 복사 가능)
 message_var = tk.StringVar()
 message_entry = tk.Entry(root, textvariable=message_var, state='readonly', readonlybackground='#f5f5f5', font=('맑은 고딕', 12), relief=tk.SUNKEN, bd=2)
-message_entry.pack(fill=tk.X, padx=10, pady=(5, 0))
+message_entry.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=(0, 5), before=canvas.get_tk_widget()) # 창이 작아도 가려지지 않도록 먼저 배치
 
 def refresh_message():
     text, color = last_message
