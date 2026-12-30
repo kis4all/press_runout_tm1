@@ -2,6 +2,22 @@ import time
 import socket
 import os
 import datetime
+import sys
+import ctypes
+import traceback
+
+def show_fatal_error(exc_type, exc, tb):
+    """콘솔 창이 없으므로, 시작 중 발생한 오류를 로그에 남기고 창으로 알림"""
+    detail = ''.join(traceback.format_exception(exc_type, exc, tb))
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'error_log.txt')
+    try:
+        with open(path, 'a', errors='replace') as f:
+            f.write(f"[{datetime.datetime.now():%Y-%m-%d %H:%M:%S}] 프로그램 오류:\n{detail}\n")
+    except Exception: pass
+    ctypes.windll.user32.MessageBoxW(None, f"{exc_type.__name__}: {exc}\n\n자세한 내용: {path}", "프로그램 실행 오류", 0x10)
+
+sys.excepthook = show_fatal_error
+
 import openpyxl
 from openpyxl import Workbook
 from pymodbus.client import ModbusSerialClient
@@ -13,7 +29,6 @@ from tkinter import ttk, messagebox
 import matplotlib.pyplot as plt
 import platform
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import sys
 import json
 
 # Modbus RTU 설정
@@ -79,7 +94,16 @@ def save_config():
             json.dump(config, f, indent=4)
     except: pass
 
-def log_error(msg):
+last_message = ('', 'black') # 화면 메시지 칸에 표시할 (내용, 색상)
+
+def show_message(msg, color='black'):
+    """메시지 칸에 표시할 내용을 지정 (실제 화면 갱신은 메인 스레드의 refresh_message에서 수행)"""
+    global last_message
+    one_line = ' '.join(str(msg).split())
+    last_message = (f"[{datetime.datetime.now().strftime('%H:%M:%S')}] {one_line}", color)
+
+def log_error(msg, color='red'):
+    show_message(msg, color)
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     try:
         with open(ERROR_LOG, 'a') as f:
@@ -152,6 +176,26 @@ root.protocol("WM_DELETE_WINDOW", on_closing)
 fig, (ax, ax_runout) = plt.subplots(1, 2, figsize=(12, 5))
 canvas = FigureCanvasTkAgg(fig, master=root)
 canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+# 그래프 아래 한 줄 메시지 칸 (읽기 전용, 내용 복사 가능)
+message_var = tk.StringVar()
+message_entry = tk.Entry(root, textvariable=message_var, state='readonly', readonlybackground='#f5f5f5', font=('맑은 고딕', 12), relief=tk.SUNKEN, bd=2)
+message_entry.pack(fill=tk.X, padx=10, pady=(5, 0))
+
+def refresh_message():
+    text, color = last_message
+    if text != message_var.get():
+        message_var.set(text)
+        message_entry.config(fg=color)
+    root.after(200, refresh_message)
+
+def on_callback_error(exc_type, exc, tb):
+    """버튼 등 화면 동작 중 발생한 오류를 메시지 칸과 로그에 표시"""
+    log_error(f"화면 처리 오류: {exc_type.__name__}: {exc}")
+
+root.report_callback_exception = on_callback_error
+if not last_message[0]: show_message('프로그램 시작')
+refresh_message()
 
 status_label = tk.Label(root, text='상태: 대기중', font=('맑은 고딕', 12), fg='blue')
 status_label.pack(pady=5)
@@ -242,7 +286,7 @@ def set_alarm(key, msg):
 
 def clear_alarm(key):
     if active_alarms.pop(key, None) is not None:
-        log_error(f"알람 자동 해제: {key} 통신 복구")
+        log_error(f"알람 자동 해제: {key} 통신 복구", color='green')
         return True
     return False
 
@@ -301,8 +345,10 @@ def data_thread():
                                         data_list.append(value_int); update_graph()
                                         modbus_client.write_register(address=REGISTER_ADDRESS_SERIAL, value=value_int, device_id=SLAVE_ID)
                                         status_label.config(text=f'압입 완료: {value_int}kg', fg='black')
+                                        show_message(f'압입력 {value_int}kg {judge} 저장', 'black' if judge == 'OK' else 'red')
                                         success = True; break
-                            except:
+                            except Exception as e:
+                                show_message(f'압입 센서(COM4) 오류 ({i}/5): {e}', 'red')
                                 status_label.config(text=f'압입 센서 재시도 중 ({i}/5)...', fg='orange')
                                 time.sleep(1)
                         if success:
@@ -331,8 +377,10 @@ def data_thread():
                                         ws_r.append([ws_r.max_row, now.strftime('%H:%M:%S'), val, judge]); wb_r.save(runout_excel_filename)
                                         runout_data_list.append(val); update_graph()
                                         status_label.config(text=f'흔들림 완료: {val}mm', fg='black')
+                                        show_message(f'흔들림 {val}mm {judge} 저장', 'black' if judge == 'OK' else 'red')
                                         success = True; break
-                            except:
+                            except Exception as e:
+                                show_message(f'흔들림 센서(COM1) 오류 ({i}/5): {e}', 'red')
                                 status_label.config(text=f'흔들림 센서 재시도 중 ({i}/5)...', fg='orange')
                                 time.sleep(1)
                         if success:

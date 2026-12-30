@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal
 
 set "APP_DIR=C:\tm1\pc_program"
-set "PYTHON_EXE=%APP_DIR%\venv\Scripts\python.exe"
+set "PYTHON_EXE=%APP_DIR%\venv\Scripts\pythonw.exe"
 set "SCRIPT=%APP_DIR%\test_press_runout_01.py"
 
 REM 실행 전 파일 확인
@@ -18,14 +18,6 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 
-REM 가상환경의 파이썬으로 직접 실행 (activate 불필요)
-"%PYTHON_EXE%" "%SCRIPT%"
-set "EXIT_CODE=%ERRORLEVEL%"
-
-REM 오류로 종료된 경우에만 창 유지
-if not "%EXIT_CODE%"=="0" (
-    echo.
-    echo [오류] 프로그램이 비정상 종료되었습니다. 종료 코드: %EXIT_CODE%
-    pause
-)
-exit /b %EXIT_CODE%
+REM 콘솔 창 없이 실행 (오류는 프로그램 화면과 error_log.txt에 표시)
+start "" "%PYTHON_EXE%" "%SCRIPT%"
+exit /b 0
